@@ -168,11 +168,22 @@
       demo = true;
       demoEvents(from).forEach(function (e) { list.push({ ev: e, owner: null }); });
     } else {
+      // Dezelfde afspraak kan even in twee agenda's staan, bv. als hij net naar de agenda van
+      // een gezinslid is verplaatst en Google de oude agenda nog niet heeft bijgewerkt.
+      // Google houdt bij verplaatsen dezelfde UID aan, dus die tonen we maar één keer.
+      var seen = {};
       cals.forEach(function (c) {
         var f = feeds[c.url];
         if (!f || !f.text) return;
         try {
-          ICal.events(f.text, from, to).forEach(function (e) { list.push({ ev: e, owner: c.owner }); });
+          ICal.events(f.text, from, to).forEach(function (e) {
+            if (e.uid) {
+              var k = e.uid + "|" + e.start.getTime();
+              if (seen[k]) return;
+              seen[k] = true;
+            }
+            list.push({ ev: e, owner: c.owner });
+          });
         } catch (err) { f.ok = false; f.error = "kon agenda niet lezen"; }
       });
     }

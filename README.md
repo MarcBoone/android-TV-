@@ -27,3 +27,11 @@ Android TV-app die van de TV een centrale hub in huis maakt. De app toont een on
   Raakt die sleutel kwijt, dan moet de app één keer handmatig opnieuw geïnstalleerd worden.
 - Het dashboard kan via `window.Hub` de app aanspreken: `appVersion()`, `checkForUpdate()`,
   `openUrl(url)` en `openApp(packageName)`.
+
+## Afspraken van Google Home in de juiste agenda
+
+Google Home zet ingesproken afspraken altijd in de hoofdagenda. Het script
+`google-agenda/VerplaatsAfspraken.gs` draait in je eigen Google-account en verplaatst elke 5 minuten
+afspraken met "Tobias", "David", "Herma"/"mama" of "iedereen"/"gezin" in de titel naar de agenda van
+dat gezinslid. De installatiestappen staan bovenin het bestand. Het dashboard toont een afspraak die
+tijdens het verplaatsen even in twee agenda's staat maar één keer (zelfde UID).
