@@ -64,7 +64,12 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        // Altijd de nieuwste versie van het dashboard ophalen (geen verouderde kopie uit de cache).
+        s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        // Lettergrootte niet laten meeschalen met de systeeminstelling: het dashboard regelt de schaal zelf.
+        s.setTextZoom(100);
+        s.setUseWideViewPort(false);
+        s.setSupportZoom(false);
         s.setUserAgentString(s.getUserAgentString() + " Gezinshub/" + BuildConfig.VERSION_NAME);
         web.addJavascriptInterface(new Bridge(), "Hub");
         web.setWebViewClient(new WebViewClient() {

@@ -28,7 +28,8 @@
   button { font:inherit; font-size:28px; color:var(--text); background:var(--card); border:4px solid transparent;
     border-radius:16px; padding:16px 32px; outline:none; }
   button:focus { border-color:var(--accent); background:#1f4a70; }
-  #version { margin-left:auto; color:var(--muted); font-size:22px; }
+  #debug { margin-left:auto; color:var(--muted); font-size:18px; opacity:.7; }
+  #version { color:var(--muted); font-size:22px; }
 </style>
 </head>
 <body>
@@ -62,70 +63,91 @@
   <footer>
     <button id="youtube">YouTube openen</button>
     <button id="update">Op updates controleren</button>
+    <span id="debug"></span>
     <span id="version"></span>
   </footer>
 
 </div>
 
 <script>
-  // --- Schalen naar het echte schermformaat ---
+  // Bewust ouderwets JavaScript: sommige TV's hebben een oude ingebouwde browser.
+
+  // --- Schalen naar het echte schermformaat (ontwerp is 1920x1080) ---
   function fit() {
-    const stage = document.getElementById("stage");
-    const k = Math.min(innerWidth / 1920, innerHeight / 1080);
-    stage.style.transform = "translate(" + (innerWidth - 1920*k)/2 + "px," + (innerHeight - 1080*k)/2 + "px) scale(" + k + ")";
+    var w = window.innerWidth || document.documentElement.clientWidth;
+    var h = window.innerHeight || document.documentElement.clientHeight;
+    if (!w || !h) return;
+    var k = Math.min(w / 1920, h / 1080);
+    var t = "translate(" + (w - 1920 * k) / 2 + "px," + (h - 1080 * k) / 2 + "px) scale(" + k + ")";
+    var st = document.getElementById("stage").style;
+    st.webkitTransform = t; st.transform = t;
+    var m = navigator.userAgent.match(/Chrome\/(\d+)/);
+    document.getElementById("debug").textContent =
+      "scherm " + w + "x" + h + " · dpr " + (window.devicePixelRatio || 1) + " · schaal " + k.toFixed(2) +
+      " · Chrome " + (m ? m[1] : "?");
   }
-  fit(); addEventListener("resize", fit);
+  fit();
+  window.addEventListener("resize", fit);
+  window.addEventListener("load", fit);
+  setTimeout(fit, 500);
+</script>
+<script>
+  window.onerror = function (msg) { document.getElementById("debug").textContent += " · fout: " + msg; };
 
   // --- Klok, datum en begroeting ---
-  const days = ["zondag","maandag","dinsdag","woensdag","donderdag","vrijdag","zaterdag"];
-  const months = ["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"];
+  var days = ["zondag","maandag","dinsdag","woensdag","donderdag","vrijdag","zaterdag"];
+  var months = ["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"];
+  function two(n) { return (n < 10 ? "0" : "") + n; }
   function tick() {
-    const n = new Date(), h = n.getHours();
-    document.getElementById("clock").textContent =
-      String(h).padStart(2,"0") + ":" + String(n.getMinutes()).padStart(2,"0");
-    document.getElementById("date").textContent =
-      days[n.getDay()] + " " + n.getDate() + " " + months[n.getMonth()];
+    var n = new Date(), h = n.getHours();
+    document.getElementById("clock").textContent = two(h) + ":" + two(n.getMinutes());
+    document.getElementById("date").textContent = days[n.getDay()] + " " + n.getDate() + " " + months[n.getMonth()];
     document.getElementById("greeting").textContent =
       h < 6 ? "Goedenacht!" : h < 12 ? "Goedemorgen!" : h < 18 ? "Goedemiddag!" : "Goedenavond!";
   }
   tick(); setInterval(tick, 10000);
 
   // --- Koppeling met de TV-app (window.Hub bestaat alleen in de app) ---
-  const hub = window.Hub;
+  var hub = window.Hub;
   document.getElementById("version").textContent = hub ? "App " + hub.appVersion() : "Browser-voorbeeld";
-  document.getElementById("youtube").onclick = () => {
+  document.getElementById("youtube").onclick = function () {
     if (hub && hub.openApp("com.google.android.youtube.tv")) return;
     if (hub) hub.openUrl("https://www.youtube.com"); else location.href = "https://www.youtube.com";
   };
-  document.getElementById("update").onclick = () => hub ? hub.checkForUpdate() : alert("Alleen in de TV-app");
+  document.getElementById("update").onclick = function () {
+    if (hub) hub.checkForUpdate(); else alert("Alleen in de TV-app");
+  };
 
   // --- Navigeren met de pijltjes van de afstandsbediening ---
-  const focusables = () => [...document.querySelectorAll("[tabindex='0'], button")];
-  document.addEventListener("keydown", e => {
-    const dirs = { ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1] };
-    const d = dirs[e.key];
+  function focusables() {
+    return Array.prototype.slice.call(document.querySelectorAll("[tabindex='0'], button"));
+  }
+  function focusFirst() { var f = focusables(); if (f.length) f[0].focus(); }
+  var DIRS = { 37: [-1, 0], 38: [0, -1], 39: [1, 0], 40: [0, 1] };
+  document.addEventListener("keydown", function (e) {
+    var code = e.keyCode || { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 }[e.key];
+    var d = DIRS[code];
+    var cur = document.activeElement;
     if (!d) {
-      if ((e.key === "Enter" || e.key === " ") && document.activeElement?.tagName !== "BUTTON") document.activeElement?.click();
+      if (code === 13 && cur && cur.tagName !== "BUTTON" && cur.click) cur.click();
       return;
     }
     e.preventDefault();
-    const cur = document.activeElement;
-    if (!cur || cur === document.body) { focusables()[0]?.focus(); return; }
-    const c = cur.getBoundingClientRect(), cx = c.left + c.width/2, cy = c.top + c.height/2;
-    let best = null, bestScore = Infinity;
-    for (const el of focusables()) {
+    if (!cur || cur === document.body) { focusFirst(); return; }
+    var c = cur.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2;
+    var best = null, bestScore = Infinity, list = focusables();
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
       if (el === cur) continue;
-      const r = el.getBoundingClientRect(), x = r.left + r.width/2, y = r.top + r.height/2;
-      const dx = x - cx, dy = y - cy;
-      const along = dx*d[0] + dy*d[1];          // afstand in de gekozen richting
+      var r = el.getBoundingClientRect(), dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
+      var along = dx * d[0] + dy * d[1];                         // afstand in de gekozen richting
       if (along <= 0) continue;
-      const across = Math.abs(dx*d[1]) + Math.abs(dy*d[0]); // afwijking opzij
-      const score = along + across * 2;
+      var score = along + 2 * (Math.abs(dx * d[1]) + Math.abs(dy * d[0])); // afwijking opzij telt dubbel
       if (score < bestScore) { bestScore = score; best = el; }
     }
-    best?.focus();
+    if (best) best.focus();
   });
-  window.addEventListener("load", () => focusables()[0]?.focus());
+  window.addEventListener("load", focusFirst);
 </script>
 </body>
 </html>
