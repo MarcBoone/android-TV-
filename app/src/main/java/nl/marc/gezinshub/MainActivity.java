@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
     private final ExecutorService net = Executors.newFixedThreadPool(3);
     private WebView web;
     private Updater updater;
+    private SetupServer setup;
     private long lastLoad = 0;
     private boolean showingOffline = false;
 
@@ -66,6 +67,8 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         updater = new Updater(this);
+        setup = new SetupServer(this, () -> main.post(() ->
+                web.evaluateJavascript("window.__hubConfigChanged && window.__hubConfigChanged()", null)));
 
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
@@ -111,10 +114,12 @@ public class MainActivity extends Activity {
         web.onResume();
         if (lastLoad > 0 && SystemClock.elapsedRealtime() - lastLoad > RELOAD_AFTER_MS) loadDashboard();
         updater.onResume();
+        setup.start();
     }
 
     @Override
     protected void onPause() {
+        setup.stop();
         web.onPause();
         super.onPause();
     }
@@ -221,6 +226,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getConfig(String key) {
             return getSharedPreferences("config", MODE_PRIVATE).getString(key, "");
+        }
+
+        /** Adres en code om de app vanaf je telefoon in te stellen, als JSON. */
+        @JavascriptInterface
+        public String setupInfo() {
+            try {
+                return new JSONObject().put("url", SetupServer.address()).put("code", setup.pin()).toString();
+            } catch (Exception e) {
+                return "{}";
+            }
         }
 
         @JavascriptInterface

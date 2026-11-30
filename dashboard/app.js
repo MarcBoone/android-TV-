@@ -82,6 +82,12 @@
   var feeds = {};          // url -> { text, ok, error }
   var pending = {};        // id -> callback
   var seq = 0;
+  // De app meldt dat er via de telefoon nieuwe agenda-links zijn opgeslagen.
+  window.__hubConfigChanged = function () {
+    feeds = {};
+    if (view === "settings") history.back(); else render();
+    refresh();
+  };
   window.__hubFetchDone = function (id, ok, text) {
     var cb = pending[id];
     delete pending[id];
@@ -280,8 +286,15 @@
     } else if (hsh === "instellingen") {
       show("settings");
       $("links").value = getConfig("calendars");
+      var info = null;
+      try { info = hub && hub.setupInfo ? JSON.parse(hub.setupInfo()) : null; } catch (e) { }
+      $("phone").innerHTML = info && info.url
+        ? "Makkelijkst: open op je telefoon (op dezelfde wifi) <b>" + esc(info.url) + "</b><br>" +
+          "en vul daar code <b>" + esc(info.code) + "</b> in. Plak de agenda-link en kies Opslaan."
+        : (hub && !hub.setupInfo ? "Werk de app eerst bij (knop onderaan) om dit vanaf je telefoon te kunnen doen."
+                                 : "Geen netwerkadres gevonden: is de TV verbonden met wifi?");
       $("saveStatus").textContent = "";
-      focusEl($("links"));
+      focusEl($("cancel"));   // niet het tekstvak, anders schuift het TV-toetsenbord meteen in beeld
     } else {
       show("week"); render();
       var row = document.querySelector('.wrow[data-person="' + (lastFocusRow || "tobias") + '"]') ||
