@@ -54,7 +54,7 @@ class Updater {
                 main.post(() -> {
                     busy = false;
                     if (latest > BuildConfig.VERSION_CODE) offer(name, apk);
-                    else if (manual) toast("Gezinshub is up-to-date (" + BuildConfig.VERSION_NAME + ")");
+                    else if (manual) toast("Gezinsagenda is up-to-date (" + BuildConfig.VERSION_NAME + ")");
                 });
             } catch (Exception e) {
                 main.post(() -> {
@@ -74,7 +74,7 @@ class Updater {
         dialogOpen = true;
         new AlertDialog.Builder(activity)
                 .setTitle("Nieuwe versie beschikbaar")
-                .setMessage("Gezinshub " + versionName + " staat klaar. Bijwerken?")
+                .setMessage("Gezinsagenda " + versionName + " staat klaar. Bijwerken?")
                 .setPositiveButton("Bijwerken", (d, w) -> install(apkUrl))
                 .setNegativeButton("Later", null)
                 .setOnDismissListener(d -> dialogOpen = false)
