@@ -131,7 +131,7 @@ var ICal = (function () {
 
   /**
    * Leest een iCal-tekst en geeft alle afspraken die (deels) tussen from en to vallen:
-   * [{ title, start: Date, end: Date, allDay, description, location }]
+   * [{ title, uid, start: Date, end: Date, allDay, description, location }]
    */
   function events(text, from, to) {
     var lines = unfold(text);
@@ -187,7 +187,7 @@ var ICal = (function () {
         var end = new Date(s.getTime() + len);
         if (end <= from && !(len === 0 && s >= from) || s >= to) return;
         out.push({
-          title: e.title || "(zonder titel)",
+          title: e.title || "(zonder titel)", uid: e.uid || "",
           start: s, end: end, allDay: e.start.allDay,
           description: e.description || "", location: e.location || ""
         });
