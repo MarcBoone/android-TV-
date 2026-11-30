@@ -288,11 +288,21 @@
       $("links").value = getConfig("calendars");
       var info = null;
       try { info = hub && hub.setupInfo ? JSON.parse(hub.setupInfo()) : null; } catch (e) { }
-      $("phone").innerHTML = info && info.url
-        ? "Makkelijkst: open op je telefoon (op dezelfde wifi) <b>" + esc(info.url) + "</b><br>" +
-          "en vul daar code <b>" + esc(info.code) + "</b> in. Plak de agenda-link en kies Opslaan."
-        : (hub && !hub.setupInfo ? "Werk de app eerst bij (knop onderaan) om dit vanaf je telefoon te kunnen doen."
-                                 : "Geen netwerkadres gevonden: is de TV verbonden met wifi?");
+      if (info && info.url) {
+        var link = info.url + "/?code=" + info.code;
+        var qr = "";
+        try {
+          var q = qrcode(0, "M"); q.addData(link); q.make();
+          qr = '<div class="qr">' + q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }) + "</div>";
+        } catch (e) { }
+        $("phone").innerHTML = qr + "<div><b>Scan deze QR-code met je telefoon</b><br>" +
+          "(op dezelfde wifi als de TV), plak de agenda-link en kies Opslaan.<br>" +
+          '<span class="small">Of open ' + esc(info.url) + " en vul code " + esc(info.code) + " in.</span></div>";
+      } else {
+        $("phone").innerHTML = hub && !hub.setupInfo
+          ? "Werk de app eerst bij (knop onderaan) om dit vanaf je telefoon te kunnen doen."
+          : "Geen netwerkadres gevonden: is de TV verbonden met wifi?";
+      }
       $("saveStatus").textContent = "";
       focusEl($("cancel"));   // niet het tekstvak, anders schuift het TV-toetsenbord meteen in beeld
     } else {

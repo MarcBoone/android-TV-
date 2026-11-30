@@ -103,6 +103,16 @@ final class SetupServer {
                     length = Math.min(Integer.parseInt(line.substring(c + 1).trim()), 64 * 1024);
                 }
             }
+            // Code kan al in het adres zitten (via de QR-code op de TV): dan hoef je hem niet in te tikken.
+            String codeFromUrl = "";
+            int q = requestLine.indexOf("?code=");
+            if (q >= 0) {
+                String rest = requestLine.substring(q + 6);
+                int end = 0;
+                while (end < rest.length() && Character.isDigit(rest.charAt(end))) end++;
+                codeFromUrl = rest.substring(0, end);
+            }
+            boolean knownCode = pin.equals(codeFromUrl);
             String message = "";
             if (requestLine.startsWith("POST")) {
                 byte[] body = new byte[length];
@@ -122,7 +132,7 @@ final class SetupServer {
                     listener.onSaved();
                 }
             }
-            respond(sock.getOutputStream(), page(message));
+            respond(sock.getOutputStream(), page(message, knownCode));
         } catch (Exception ignored) {
         }
     }
@@ -131,7 +141,7 @@ final class SetupServer {
         return context.getSharedPreferences("config", Context.MODE_PRIVATE);
     }
 
-    private String page(String message) {
+    private String page(String message, boolean knownCode) {
         int count = 0;
         for (String l : prefs().getString("calendars", "").split("\n")) if (!l.trim().isEmpty()) count++;
         return "<!DOCTYPE html><html lang=nl><head><meta charset=utf-8>"
@@ -148,8 +158,10 @@ final class SetupServer {
                 + "<label>Agenda-links (geheim adres in iCal-indeling), één per regel. "
                 + "Zet er eventueel een naam voor, bv. <code>Herma: https://…</code></label>"
                 + "<textarea name=agendas placeholder='https://calendar.google.com/calendar/ical/…/basic.ics'></textarea>"
-                + "<label>Code die op de TV staat</label>"
-                + "<input name=code inputmode=numeric autocomplete=off maxlength=4>"
+                + (knownCode
+                    ? "<input type=hidden name=code value='" + pin + "'>"
+                    : "<label>Code die op de TV staat</label>"
+                        + "<input name=code inputmode=numeric autocomplete=off maxlength=4>")
                 + "<button type=submit>Opslaan</button></form></body></html>";
     }
 
