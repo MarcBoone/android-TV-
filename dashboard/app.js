@@ -113,7 +113,11 @@
         if (ok && text.indexOf("BEGIN:VCALENDAR") >= 0) feeds[c.url] = { text: text, ok: true };
         else feeds[c.url] = { text: feeds[c.url] ? feeds[c.url].text : "", ok: false,
                               error: ok ? "geen agenda gevonden op dit adres" : text };
-        if (--left === 0) render();
+        if (--left === 0) {
+          var n = new Date();
+          $("status").textContent = "Bijgewerkt om " + two(n.getHours()) + ":" + two(n.getMinutes());
+          render();
+        }
       });
     });
   }
@@ -224,9 +228,6 @@
     }
     h += "</div>";
     PEOPLE.forEach(function (p) {
-      var any = false;
-      for (var k in data[p.id]) any = true;
-      if (p.id === "gezin" && !any) return;     // rij "Gezin" alleen tonen als er iets is
       h += '<div class="wrow" tabindex="0" data-person="' + p.id + '">' +
         '<div class="name"><span class="dot" style="background:' + p.color + '"></span>' + p.name + "</div>";
       for (var i = 0; i < 7; i++) {
@@ -330,6 +331,7 @@
   // ------------------------------------------------------------------ knoppen
   $("version").textContent = hub ? "App " + hub.appVersion() : "Browser-voorbeeld";
   $("update").onclick = function () { if (hub) hub.checkForUpdate(); };
+  $("reload").onclick = function () { $("status").textContent = "Verversen…"; refresh(); };
   $("openSettings").onclick = function () { go("instellingen"); };
   $("cancel").onclick = function () { history.back(); };
   $("save").onclick = function () {
