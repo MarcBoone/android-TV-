@@ -277,7 +277,7 @@
     var p = BY_ID[personId];
     if (!p) { go(""); return; }
     var data = collect(monday, 14).grid[p.id];
-    var h = '<h2><span class="dot" style="background:' + p.color + '"></span>' + p.name +
+    var h = '<h2 id="ptitle" tabindex="0"><span class="dot" style="background:' + p.color + '"></span>' + p.name +
       '<span class="wsub">' + weekTitle(monday, 2) + '</span>' +
       '<span class="hint">◀ ▶ ander gezinslid · Terug: hele gezin</span></h2><div class="pgrid">';
     for (var i = 0; i < 14; i++) {
@@ -313,7 +313,7 @@
     if (hsh.indexOf("p=") === 0) {
       personId = hsh.substring(2);
       show("person"); render();
-      focusEl($("openSettings"));
+      if ($("ptitle")) focusEl($("ptitle"));
     } else if (hsh === "instellingen") {
       show("settings");
       $("links").value = getConfig("calendars");
@@ -419,7 +419,7 @@
       return;
     }
     e.preventDefault();
-    if (view === "person" && (code === 37 || code === 39)) {
+    if (view === "person" && (code === 37 || code === 39) && cur && cur.id === "ptitle") {
       // Links/rechts: naar het vorige/volgende gezinslid (zonder extra stap in de Terug-geschiedenis).
       var ids = PEOPLE.map(function (p) { return p.id; });
       var next = ids[(ids.indexOf(personId) + (code === 39 ? 1 : ids.length - 1)) % ids.length];
@@ -444,9 +444,17 @@
       var el = list[i];
       if (el === cur) continue;
       var r = el.getBoundingClientRect(), dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
-      var along = dx * d[0] + dy * d[1];
-      if (along <= 10) continue;
-      var score = along + 2 * (Math.abs(dx * d[1]) + Math.abs(dy * d[0]));
+      if (dx * d[0] + dy * d[1] <= 10) continue;                 // ligt niet in de gekozen richting
+      // Afstand tussen de randen: in de richting zelf, en opzij (0 als ze elkaar overlappen).
+      var gapAlong = d[0] > 0 ? r.left - c.right : d[0] < 0 ? c.left - r.right
+                   : d[1] > 0 ? r.top - c.bottom : c.top - r.bottom;
+      var overlap = d[0] ? (r.top < c.bottom && r.bottom > c.top) : (r.left < c.right && r.right > c.left);
+      var gapSide = overlap ? 0 : d[0] ? Math.max(r.top - c.bottom, c.top - r.bottom)
+                                       : Math.max(r.left - c.right, c.left - r.right);
+      // Links/rechts alleen binnen dezelfde "lijn" (bv. de knoppenbalk onderin).
+      if (d[0] && !overlap) continue;
+      var score = Math.max(gapAlong, 0) + 2 * gapSide + (overlap ? 0 : 100000)
+        + 0.1 * Math.abs(dx * d[1] + dy * d[0]);                // bij gelijkspel: wat het meest recht ervoor ligt
       if (score < bestScore) { bestScore = score; best = el; }
     }
     if (best) focusEl(best);

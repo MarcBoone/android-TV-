@@ -38,7 +38,8 @@ h1 { font-size:52px; margin:0; }
 
 /* --- Persoon --- */
 #person { flex-direction:column; gap:14px; }
-#person h2 { margin:0; font-size:44px; display:flex; align-items:center; gap:16px; }
+#person h2:focus { outline:none; border-color:var(--accent); }
+#person h2 { border:3px solid transparent; border-radius:14px; padding:2px 12px; margin:0; font-size:44px; display:flex; align-items:center; gap:16px; }
 #person h2 .dot { width:28px; height:28px; }
 #person .hint { color:var(--muted); font-size:22px; font-weight:400; margin-left:auto; }
 .pgrid { flex:1; display:grid; grid-template-columns:repeat(7, 1fr); grid-template-rows:1fr 1fr; gap:12px; min-height:0; }
