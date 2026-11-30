@@ -28,6 +28,12 @@
 
   <!-- Instellingen: agenda-links -->
   <section id="settings" class="view">
+    <div class="row about">
+      <button id="cancel">← Terug</button>
+      <button id="update">Op updates controleren</button>
+      <span id="version"></span>
+      <span id="debug"></span>
+    </div>
     <h2>Agenda's koppelen</h2>
     <div id="phone"></div>
     <p>Of plak hieronder het <b>geheime adres in iCal-indeling</b> van elke Google Agenda die je wilt zien, één per regel.
@@ -36,18 +42,17 @@
     <textarea id="links" spellcheck="false" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"></textarea>
     <div class="row">
       <button id="save">Opslaan</button>
-      <button id="cancel">Terug</button>
       <span id="saveStatus"></span>
     </div>
   </section>
 
   <footer>
+    <button id="prevWeek">◀ Vorige week</button>
+    <button id="thisWeek">Vandaag</button>
+    <button id="nextWeek">Volgende week ▶</button>
     <button id="reload">Verversen</button>
-    <button id="openSettings">Instellingen</button>
-    <button id="update">Op updates controleren</button>
     <span id="status"></span>
-    <span id="debug"></span>
-    <span id="version"></span>
+    <button id="openSettings" class="gear" aria-label="Instellingen">⚙</button>
   </footer>
 
   <pre id="crash"></pre>

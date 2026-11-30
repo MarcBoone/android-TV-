@@ -65,8 +65,15 @@ button { font:inherit; font-size:22px; color:var(--text); background:var(--card)
   border-radius:14px; padding:10px 24px; outline:none; }
 button:focus { border-color:var(--accent); background:#1f4a70; }
 #status { color:var(--muted); font-size:20px; }
-#debug { margin-left:auto; color:var(--muted); font-size:16px; opacity:.6; }
-#version { color:var(--muted); font-size:18px; }
+.gear { margin-left:auto; font-size:34px; padding:4px 18px; line-height:1.2; }
+.about { color:var(--muted); font-size:20px; }
+#version { color:var(--text); }
+#debug { color:var(--muted); font-size:18px; opacity:.7; }
+.wtitle { font-size:26px; font-weight:600; padding:0 4px 2px; }
+.wtitle .rel, .wsub .rel { color:var(--muted); font-weight:400; }
+.wtitle .rel.away, .wsub .rel.away { color:var(--accent); }
+.wsub { font-size:24px; font-weight:400; color:var(--muted); margin-left:16px; }
+.cell.past, .pday.past { opacity:.55; }
 #saveStatus { color:var(--muted); }
 
 #crash { display:none; position:absolute; left:96px; right:96px; top:56px; bottom:56px; background:#3a0d12;

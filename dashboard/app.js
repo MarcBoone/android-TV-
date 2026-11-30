@@ -202,29 +202,51 @@
 
   // ------------------------------------------------------------------ weergave
   var view = "week", personId = null, lastFocusRow = null;
+  var weekOffset = 0;   // 0 = deze week, -1 = vorige, 1 = volgende
+
+  function mondayOf(d) { return addDays(dayStart(d), -((d.getDay() + 6) % 7)); }
+  function isoWeek(d) {
+    var t = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 3 - ((d.getDay() + 6) % 7));
+    var jan4 = new Date(t.getFullYear(), 0, 4);
+    return 1 + Math.round(((t - jan4) / 86400000 - 3 + ((jan4.getDay() + 6) % 7)) / 7);
+  }
+  function sameDay(a, b) { return a.getTime() === b.getTime(); }
+  function dayLabel(d, today, long) {
+    var name = (long ? DAYS_LONG : DAYS)[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()];
+    return sameDay(d, today) ? "Vandaag · " + name : name;
+  }
+  function weekTitle(monday, weeks) {
+    var last = addDays(monday, 7 * weeks - 1);
+    var rel = weekOffset === 0 ? "deze week" : weekOffset === -1 ? "vorige week" : weekOffset === 1 ? "volgende week"
+      : weekOffset > 0 ? "over " + weekOffset + " weken" : Math.abs(weekOffset) + " weken geleden";
+    return "Week " + isoWeek(monday) + (weeks > 1 ? "–" + isoWeek(last) : "") + " · " +
+      monday.getDate() + " " + MONTHS[monday.getMonth()] + " – " + last.getDate() + " " + MONTHS[last.getMonth()] +
+      ' <span class="rel' + (weekOffset ? " away" : "") + '">(' + rel + ")</span>";
+  }
 
   function render() {
     var now = new Date(), today = dayStart(now);
     var cals = calendars();
     var errors = cals.filter(function (c) { return feeds[c.url] && !feeds[c.url].ok; });
     var notice = "";
-    if (!cals.length) notice = "Dit is een voorbeeld. Koppel jullie Google Agenda via Instellingen (onderaan).";
+    if (!cals.length) notice = "Dit is een voorbeeld. Koppel jullie Google Agenda via het tandwiel (rechtsonder).";
     else if (errors.length) notice = errors.length + " agenda('s) konden niet geladen worden: " +
       esc(feeds[errors[0].url].error || "onbekende fout");
     $("notice").innerHTML = notice;
     $("notice").style.display = notice ? "block" : "none";
 
-    if (view === "week") renderWeek(today);
-    if (view === "person") renderPerson(today);
+    var monday = addDays(mondayOf(today), 7 * weekOffset);
+    $("thisWeek").style.display = weekOffset ? "" : "none";
+    if (view === "week") renderWeek(monday, today);
+    if (view === "person") renderPerson(monday, today);
   }
 
-  function renderWeek(today) {
-    var data = collect(today, 7).grid;
-    var h = '<div class="wrow head"><div></div>';
+  function renderWeek(monday, today) {
+    var data = collect(monday, 7).grid;
+    var h = '<div class="wtitle">' + weekTitle(monday, 1) + '</div><div class="wrow head"><div></div>';
     for (var i = 0; i < 7; i++) {
-      var d = addDays(today, i);
-      var label = i === 0 ? "Vandaag" : i === 1 ? "Morgen" : DAYS[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()];
-      h += '<div class="dayhead' + (i === 0 ? " today" : "") + '">' + label + "</div>";
+      var d = addDays(monday, i);
+      h += '<div class="dayhead' + (sameDay(d, today) ? " today" : "") + '">' + dayLabel(d, today) + "</div>";
     }
     h += "</div>";
     PEOPLE.forEach(function (p) {
@@ -232,7 +254,8 @@
         '<div class="name"><span class="dot" style="background:' + p.color + '"></span>' + p.name + "</div>";
       for (var i = 0; i < 7; i++) {
         var items = data[p.id][i] || [];
-        h += '<div class="cell' + (i === 0 ? " today" : "") + '">';
+        var d = addDays(monday, i);
+        h += '<div class="cell' + (sameDay(d, today) ? " today" : d < today ? " past" : "") + '">';
         var max = 4;
         items.slice(0, items.length > max ? max - 1 : max).forEach(function (it) { h += evHtml(it, p.color); });
         if (items.length > max) h += '<div class="more">+' + (items.length - max + 1) + " meer</div>";
@@ -244,22 +267,23 @@
       document.activeElement.getAttribute("data-person");
     $("week").innerHTML = h;
     var again = focusedPerson || lastFocusRow;
-    if (again) {
+    if (again && (!document.activeElement || document.activeElement === document.body || focusedPerson)) {
       var el = document.querySelector('.wrow[data-person="' + again + '"]');
       if (el) focusEl(el);
     }
   }
 
-  function renderPerson(today) {
+  function renderPerson(monday, today) {
     var p = BY_ID[personId];
     if (!p) { go(""); return; }
-    var data = collect(today, 14).grid[p.id];
+    var data = collect(monday, 14).grid[p.id];
     var h = '<h2><span class="dot" style="background:' + p.color + '"></span>' + p.name +
+      '<span class="wsub">' + weekTitle(monday, 2) + '</span>' +
       '<span class="hint">◀ ▶ ander gezinslid · Terug: hele gezin</span></h2><div class="pgrid">';
     for (var i = 0; i < 14; i++) {
-      var d = addDays(today, i);
-      var label = i === 0 ? "Vandaag" : i === 1 ? "Morgen" : DAYS_LONG[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()];
-      h += '<div class="pday' + (i === 0 ? " today" : "") + '"><h3>' + label + "</h3>";
+      var d = addDays(monday, i);
+      h += '<div class="pday' + (sameDay(d, today) ? " today" : d < today ? " past" : "") + '"><h3>' +
+        dayLabel(d, today, true) + "</h3>";
       var items = data[i] || [];
       if (!items.length) h += '<div class="empty">—</div>';
       items.forEach(function (it) { h += evHtml(it, p.color); });
@@ -268,12 +292,18 @@
     $("person").innerHTML = h + "</div>";
   }
 
+  function changeWeek(delta) {
+    weekOffset = delta === 0 ? 0 : weekOffset + delta;
+    render();
+  }
+
   function show(v) {
     view = v;
     ["week", "person", "settings"].forEach(function (id) {
       $(id).className = "view" + (id === v ? " on" : "");
     });
     $("title").textContent = v === "settings" ? "Instellingen" : "Gezinsagenda";
+    document.querySelector("footer").style.display = v === "settings" ? "none" : "flex";
   }
 
   // Navigatie via het #-deel van het adres, zodat de Terug-knop van de afstandsbediening werkt.
@@ -333,6 +363,9 @@
   $("update").onclick = function () { if (hub) hub.checkForUpdate(); };
   $("reload").onclick = function () { $("status").textContent = "Verversen…"; refresh(); };
   $("openSettings").onclick = function () { go("instellingen"); };
+  $("prevWeek").onclick = function () { changeWeek(-1); };
+  $("nextWeek").onclick = function () { changeWeek(1); };
+  $("thisWeek").onclick = function () { changeWeek(0); };
   $("cancel").onclick = function () { history.back(); };
   $("save").onclick = function () {
     setConfig("calendars", $("links").value.trim());
@@ -360,7 +393,8 @@
   // ------------------------------------------------------------------ afstandsbediening
   function focusables() {
     var sel = "#" + view + " [tabindex='0'], #" + view + " button, #" + view + " textarea, footer button";
-    return Array.prototype.slice.call(document.querySelectorAll(sel));
+    return Array.prototype.slice.call(document.querySelectorAll(sel))
+      .filter(function (el) { return el.offsetParent !== null; });   // verborgen knoppen overslaan
   }
   function focusEl(el) {
     try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
@@ -393,6 +427,15 @@
       location.replace("#p=" + next);
       return;
     }
+    if (view === "week" && (code === 37 || code === 39) && cur && cur.getAttribute && cur.getAttribute("data-person")) {
+      changeWeek(code === 39 ? 1 : -1);
+      return;
+    }
+    if (view === "week" && code === 40 && cur && cur.getAttribute && cur.getAttribute("data-person") &&
+        !(cur.nextElementSibling && cur.nextElementSibling.getAttribute("data-person"))) {
+      focusEl($("prevWeek"));   // onderste rij -> eerste knop onderin
+      return;
+    }
     var list = focusables();
     if (!cur || cur === document.body || list.indexOf(cur) < 0) { if (list.length) focusEl(list[0]); return; }
     var c = cur.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2;
@@ -402,7 +445,7 @@
       if (el === cur) continue;
       var r = el.getBoundingClientRect(), dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
       var along = dx * d[0] + dy * d[1];
-      if (along <= 0) continue;
+      if (along <= 10) continue;
       var score = along + 2 * (Math.abs(dx * d[1]) + Math.abs(dy * d[0]));
       if (score < bestScore) { bestScore = score; best = el; }
     }
