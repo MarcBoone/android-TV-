@@ -2,14 +2,17 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=1920">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gezinshub</title>
 <style>
   :root { --bg:#0e2233; --card:#16344f; --accent:#ffc446; --text:#f4f7fa; --muted:#a9bccd; }
   * { box-sizing:border-box; }
   html,body { margin:0; height:100%; background:var(--bg); color:var(--text);
     font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif; overflow:hidden; }
-  body { padding:56px 80px; display:flex; flex-direction:column; gap:40px; font-size:28px; }
+  /* Ontworpen op 1920x1080 en daarna passend geschaald op elk scherm.
+     Ruime marges (5%) zodat niets buiten beeld valt bij TV's met overscan. */
+  #stage { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0;
+    padding:64px 104px; display:flex; flex-direction:column; gap:40px; font-size:28px; }
   header { display:flex; justify-content:space-between; align-items:flex-end; }
   #greeting { font-size:64px; font-weight:700; margin:0; }
   #date { color:var(--muted); font-size:32px; margin-top:8px; }
@@ -29,6 +32,7 @@
 </style>
 </head>
 <body>
+<div id="stage">
   <header>
     <div>
       <h1 id="greeting">Hallo!</h1>
@@ -61,7 +65,17 @@
     <span id="version"></span>
   </footer>
 
+</div>
+
 <script>
+  // --- Schalen naar het echte schermformaat ---
+  function fit() {
+    const stage = document.getElementById("stage");
+    const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = "translate(" + (innerWidth - 1920*k)/2 + "px," + (innerHeight - 1080*k)/2 + "px) scale(" + k + ")";
+  }
+  fit(); addEventListener("resize", fit);
+
   // --- Klok, datum en begroeting ---
   const days = ["zondag","maandag","dinsdag","woensdag","donderdag","vrijdag","zaterdag"];
   const months = ["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"];
