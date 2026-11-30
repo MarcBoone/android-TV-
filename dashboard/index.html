@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920">
+<title>Gezinshub</title>
+<style>
+  :root { --bg:#0e2233; --card:#16344f; --accent:#ffc446; --text:#f4f7fa; --muted:#a9bccd; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--text);
+    font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif; overflow:hidden; }
+  body { padding:56px 80px; display:flex; flex-direction:column; gap:40px; font-size:28px; }
+  header { display:flex; justify-content:space-between; align-items:flex-end; }
+  #greeting { font-size:64px; font-weight:700; margin:0; }
+  #date { color:var(--muted); font-size:32px; margin-top:8px; }
+  #clock { font-size:96px; font-weight:300; letter-spacing:2px; }
+  main { flex:1; display:grid; grid-template-columns:repeat(3,1fr); gap:36px; }
+  .card { background:var(--card); border-radius:24px; padding:36px; display:flex; flex-direction:column;
+    gap:16px; border:4px solid transparent; outline:none; transition:transform .15s, border-color .15s; }
+  .card:focus { border-color:var(--accent); transform:scale(1.03); }
+  .card h2 { margin:0; font-size:40px; }
+  .card .soon { color:var(--muted); }
+  .icon { font-size:64px; }
+  footer { display:flex; gap:24px; align-items:center; }
+  button { font:inherit; font-size:28px; color:var(--text); background:var(--card); border:4px solid transparent;
+    border-radius:16px; padding:16px 32px; outline:none; }
+  button:focus { border-color:var(--accent); background:#1f4a70; }
+  #version { margin-left:auto; color:var(--muted); font-size:22px; }
+</style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1 id="greeting">Hallo!</h1>
+      <div id="date"></div>
+    </div>
+    <div id="clock"></div>
+  </header>
+
+  <main>
+    <section class="card" tabindex="0">
+      <div class="icon">📅</div>
+      <h2>Agenda</h2>
+      <div class="soon">Hier komt straks wat er vandaag en morgen op de planning staat.</div>
+    </section>
+    <section class="card" tabindex="0">
+      <div class="icon">📚</div>
+      <h2>Huiswerk</h2>
+      <div class="soon">Hier zie je straks welk huiswerk er nog openstaat.</div>
+    </section>
+    <section class="card" tabindex="0">
+      <div class="icon">🎬</div>
+      <h2>Filmpjes</h2>
+      <div class="soon">Straks: filmpjes die passen bij je huiswerk.</div>
+    </section>
+  </main>
+
+  <footer>
+    <button id="youtube">YouTube openen</button>
+    <button id="update">Op updates controleren</button>
+    <span id="version"></span>
+  </footer>
+
+<script>
+  // --- Klok, datum en begroeting ---
+  const days = ["zondag","maandag","dinsdag","woensdag","donderdag","vrijdag","zaterdag"];
+  const months = ["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"];
+  function tick() {
+    const n = new Date(), h = n.getHours();
+    document.getElementById("clock").textContent =
+      String(h).padStart(2,"0") + ":" + String(n.getMinutes()).padStart(2,"0");
+    document.getElementById("date").textContent =
+      days[n.getDay()] + " " + n.getDate() + " " + months[n.getMonth()];
+    document.getElementById("greeting").textContent =
+      h < 6 ? "Goedenacht!" : h < 12 ? "Goedemorgen!" : h < 18 ? "Goedemiddag!" : "Goedenavond!";
+  }
+  tick(); setInterval(tick, 10000);
+
+  // --- Koppeling met de TV-app (window.Hub bestaat alleen in de app) ---
+  const hub = window.Hub;
+  document.getElementById("version").textContent = hub ? "App " + hub.appVersion() : "Browser-voorbeeld";
+  document.getElementById("youtube").onclick = () => {
+    if (hub && hub.openApp("com.google.android.youtube.tv")) return;
+    if (hub) hub.openUrl("https://www.youtube.com"); else location.href = "https://www.youtube.com";
+  };
+  document.getElementById("update").onclick = () => hub ? hub.checkForUpdate() : alert("Alleen in de TV-app");
+
+  // --- Navigeren met de pijltjes van de afstandsbediening ---
+  const focusables = () => [...document.querySelectorAll("[tabindex='0'], button")];
+  document.addEventListener("keydown", e => {
+    const dirs = { ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1] };
+    const d = dirs[e.key];
+    if (!d) {
+      if ((e.key === "Enter" || e.key === " ") && document.activeElement?.tagName !== "BUTTON") document.activeElement?.click();
+      return;
+    }
+    e.preventDefault();
+    const cur = document.activeElement;
+    if (!cur || cur === document.body) { focusables()[0]?.focus(); return; }
+    const c = cur.getBoundingClientRect(), cx = c.left + c.width/2, cy = c.top + c.height/2;
+    let best = null, bestScore = Infinity;
+    for (const el of focusables()) {
+      if (el === cur) continue;
+      const r = el.getBoundingClientRect(), x = r.left + r.width/2, y = r.top + r.height/2;
+      const dx = x - cx, dy = y - cy;
+      const along = dx*d[0] + dy*d[1];          // afstand in de gekozen richting
+      if (along <= 0) continue;
+      const across = Math.abs(dx*d[1]) + Math.abs(dy*d[0]); // afwijking opzij
+      const score = along + across * 2;
+      if (score < bestScore) { bestScore = score; best = el; }
+    }
+    best?.focus();
+  });
+  window.addEventListener("load", () => focusables()[0]?.focus());
+</script>
+</body>
+</html>

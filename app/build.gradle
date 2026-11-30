@@ -1,0 +1,57 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Adres van het dashboard en van het update-bestand (GitHub Pages van deze repo).
+def siteUrl = 'https://marcboone.github.io/android-TV-/'
+
+android {
+    namespace 'nl.marc.gezinshub'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'nl.marc.gezinshub'
+        minSdk 24
+        targetSdk 34
+        // Alleen ophogen als de app zelf verandert. Dashboard-wijzigingen hebben dit niet nodig.
+        // Elke ophoging laat de TV "Bijwerken?" vragen.
+        versionCode 1
+        versionName '1.0'
+        buildConfigField 'String', 'DASHBOARD_URL', "\"${siteUrl}\""
+        buildConfigField 'String', 'UPDATE_URL', "\"${siteUrl}version.json\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    // Vaste sleutel uit GitHub-secrets, zodat een update altijd over de vorige versie heen installeert.
+    def ksFile = System.getenv('KEYSTORE_FILE')
+    signingConfigs {
+        if (ksFile) {
+            vaste {
+                storeFile file(ksFile)
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias 'gezinshub'
+                keyPassword System.getenv('KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ksFile ? signingConfigs.vaste : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
