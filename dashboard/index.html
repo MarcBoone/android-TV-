@@ -3,71 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gezinshub</title>
-<style>
-  :root { --bg:#0e2233; --card:#16344f; --accent:#ffc446; --text:#f4f7fa; --muted:#a9bccd; }
-  * { box-sizing:border-box; }
-  html,body { margin:0; height:100%; background:var(--bg); color:var(--text);
-    font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif; overflow:hidden; }
-  /* Ontworpen op 1920x1080 en daarna passend geschaald op elk scherm.
-     Ruime marges (5%) zodat niets buiten beeld valt bij TV's met overscan. */
-  /* Vast kader ter grootte van het scherm: wat erbuiten valt maakt de pagina niet breder. */
-  #frame { position:fixed; left:0; top:0; right:0; bottom:0; overflow:hidden; }
-  #stage { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0;
-    padding:64px 104px; display:flex; flex-direction:column; gap:40px; font-size:28px; }
-  header { display:flex; justify-content:space-between; align-items:flex-end; }
-  #greeting { font-size:64px; font-weight:700; margin:0; }
-  #date { color:var(--muted); font-size:32px; margin-top:8px; }
-  #clock { font-size:96px; font-weight:300; letter-spacing:2px; }
-  main { flex:1; display:grid; grid-template-columns:repeat(3,1fr); gap:36px; }
-  .card { background:var(--card); border-radius:24px; padding:36px; display:flex; flex-direction:column;
-    gap:16px; border:4px solid transparent; outline:none; transition:transform .15s, border-color .15s; }
-  .card:focus { border-color:var(--accent); transform:scale(1.03); }
-  .card h2 { margin:0; font-size:40px; }
-  .card .soon { color:var(--muted); }
-  .icon { font-size:64px; }
-  footer { display:flex; gap:24px; align-items:center; }
-  button { font:inherit; font-size:28px; color:var(--text); background:var(--card); border:4px solid transparent;
-    border-radius:16px; padding:16px 32px; outline:none; }
-  button:focus { border-color:var(--accent); background:#1f4a70; }
-  #crash { display:none; position:absolute; left:104px; right:104px; top:64px; bottom:64px; background:#3a0d12;
-    color:#fff; font:20px/1.35 monospace; white-space:pre-wrap; padding:32px; border-radius:16px; overflow:hidden; }
-  #debug { margin-left:auto; color:var(--muted); font-size:18px; opacity:.7; }
-  #version { color:var(--muted); font-size:22px; }
-</style>
+<title>Gezinsagenda</title>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="frame">
 <div id="stage">
+
   <header>
     <div>
-      <h1 id="greeting">Hallo!</h1>
+      <h1 id="title">Gezinsagenda</h1>
       <div id="date"></div>
     </div>
     <div id="clock"></div>
   </header>
 
-  <main>
-    <section class="card" tabindex="0">
-      <div class="icon">📅</div>
-      <h2>Agenda</h2>
-      <div class="soon">Hier komt straks wat er vandaag en morgen op de planning staat.</div>
-    </section>
-    <section class="card" tabindex="0">
-      <div class="icon">📚</div>
-      <h2>Huiswerk</h2>
-      <div class="soon">Hier zie je straks welk huiswerk er nog openstaat.</div>
-    </section>
-    <section class="card" tabindex="0">
-      <div class="icon">🎬</div>
-      <h2>Filmpjes</h2>
-      <div class="soon">Straks: filmpjes die passen bij je huiswerk.</div>
-    </section>
-  </main>
+  <div id="notice"></div>
+
+  <!-- Weekoverzicht: per gezinslid een rij, per dag een kolom -->
+  <section id="week" class="view"></section>
+
+  <!-- Eén persoon: twee weken groot in beeld -->
+  <section id="person" class="view"></section>
+
+  <!-- Instellingen: agenda-links -->
+  <section id="settings" class="view">
+    <h2>Agenda's koppelen</h2>
+    <p>Plak hieronder het <b>geheime adres in iCal-indeling</b> van elke Google Agenda die je wilt zien, één per regel.
+      Zet er eventueel een naam voor, bijvoorbeeld <code>Herma: https://calendar.google.com/…</code>.
+      Afspraken uit die agenda horen dan bij Herma, tenzij er een andere naam in de titel staat.</p>
+    <textarea id="links" spellcheck="false" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"></textarea>
+    <div class="row">
+      <button id="save">Opslaan</button>
+      <button id="cancel">Terug</button>
+      <span id="saveStatus"></span>
+    </div>
+  </section>
 
   <footer>
-    <button id="youtube">YouTube openen</button>
+    <button id="openSettings">Instellingen</button>
     <button id="update">Op updates controleren</button>
+    <span id="status"></span>
     <span id="debug"></span>
     <span id="version"></span>
   </footer>
@@ -76,98 +52,7 @@
 </div>
 </div>
 
-<script>
-  // Bewust ouderwets JavaScript: sommige TV's hebben een oude ingebouwde browser.
-
-  // --- Schalen naar het echte schermformaat (ontwerp is 1920x1080) ---
-  function fit() {
-    var frame = document.getElementById("frame");
-    frame.scrollLeft = 0; frame.scrollTop = 0;
-    var w = frame.clientWidth, h = frame.clientHeight;
-    if (!w || !h) return;
-    var k = Math.min(w / 1920, h / 1080);
-    var t = "translate(" + (w - 1920 * k) / 2 + "px," + (h - 1080 * k) / 2 + "px) scale(" + k + ")";
-    var st = document.getElementById("stage").style;
-    st.webkitTransform = t; st.transform = t;
-    var m = navigator.userAgent.match(/Chrome\/(\d+)/);
-    document.getElementById("debug").textContent =
-      "scherm " + w + "x" + h + " · dpr " + (window.devicePixelRatio || 1) + " · schaal " + k.toFixed(2) +
-      " · Chrome " + (m ? m[1] : "?");
-  }
-  fit();
-  window.addEventListener("resize", fit);
-  window.addEventListener("load", fit);
-  setTimeout(fit, 500);
-</script>
-<script>
-  window.onerror = function (msg) { document.getElementById("debug").textContent += " · fout: " + msg; };
-
-  // --- Klok, datum en begroeting ---
-  var days = ["zondag","maandag","dinsdag","woensdag","donderdag","vrijdag","zaterdag"];
-  var months = ["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"];
-  function two(n) { return (n < 10 ? "0" : "") + n; }
-  function tick() {
-    var n = new Date(), h = n.getHours();
-    document.getElementById("clock").textContent = two(h) + ":" + two(n.getMinutes());
-    document.getElementById("date").textContent = days[n.getDay()] + " " + n.getDate() + " " + months[n.getMonth()];
-    document.getElementById("greeting").textContent =
-      h < 6 ? "Goedenacht!" : h < 12 ? "Goedemorgen!" : h < 18 ? "Goedemiddag!" : "Goedenavond!";
-  }
-  tick(); setInterval(tick, 10000);
-
-  // --- Koppeling met de TV-app (window.Hub bestaat alleen in de app) ---
-  var hub = window.Hub;
-  document.getElementById("version").textContent = hub ? "App " + hub.appVersion() : "Browser-voorbeeld";
-  if (hub && hub.lastCrash) {
-    var crash = hub.lastCrash();
-    if (crash) {
-      var box = document.getElementById("crash");
-      box.textContent = "De app is eerder vastgelopen. Maak een foto hiervan voor Claude:\n\n" + crash;
-      box.style.display = "block";
-    }
-  }
-  document.getElementById("youtube").onclick = function () {
-    if (hub && hub.openApp("com.google.android.youtube.tv")) return;
-    if (hub) hub.openUrl("https://www.youtube.com"); else location.href = "https://www.youtube.com";
-  };
-  document.getElementById("update").onclick = function () {
-    if (hub) hub.checkForUpdate(); else alert("Alleen in de TV-app");
-  };
-
-  // --- Navigeren met de pijltjes van de afstandsbediening ---
-  function focusables() {
-    return Array.prototype.slice.call(document.querySelectorAll("[tabindex='0'], button"));
-  }
-  function focusEl(el) {
-    try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
-    var fr = document.getElementById("frame"); fr.scrollLeft = 0; fr.scrollTop = 0;
-  }
-  function focusFirst() { var f = focusables(); if (f.length) focusEl(f[0]); }
-  var DIRS = { 37: [-1, 0], 38: [0, -1], 39: [1, 0], 40: [0, 1] };
-  document.addEventListener("keydown", function (e) {
-    var code = e.keyCode || { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 }[e.key];
-    var d = DIRS[code];
-    var cur = document.activeElement;
-    if (!d) {
-      if (code === 13 && cur && cur.tagName !== "BUTTON" && cur.click) cur.click();
-      return;
-    }
-    e.preventDefault();
-    if (!cur || cur === document.body) { focusFirst(); return; }
-    var c = cur.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2;
-    var best = null, bestScore = Infinity, list = focusables();
-    for (var i = 0; i < list.length; i++) {
-      var el = list[i];
-      if (el === cur) continue;
-      var r = el.getBoundingClientRect(), dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
-      var along = dx * d[0] + dy * d[1];                         // afstand in de gekozen richting
-      if (along <= 0) continue;
-      var score = along + 2 * (Math.abs(dx * d[1]) + Math.abs(dy * d[0])); // afwijking opzij telt dubbel
-      if (score < bestScore) { bestScore = score; best = el; }
-    }
-    if (best) focusEl(best);
-  });
-  window.addEventListener("load", focusFirst);
-</script>
+<script src="ical.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

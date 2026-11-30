@@ -20,6 +20,16 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 /**
  * Toont het online dashboard schermvullend. Alles wat je op het scherm ziet komt van de website,
  * dus wijzigingen daar staan direct op de TV. De app zelf houdt alleen zichzelf up-to-date.
@@ -34,6 +44,7 @@ public class MainActivity extends Activity {
     private static final long UPDATE_CHECK_MS = 6L * 60L * 60L * 1000L;
 
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService net = Executors.newFixedThreadPool(3);
     private WebView web;
     private Updater updater;
     private long lastLoad = 0;
@@ -163,6 +174,29 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static String httpGet(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url.replaceFirst("^webcal://", "https://")).openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(30000);
+        c.setInstanceFollowRedirects(true);
+        try {
+            int code = c.getResponseCode();
+            if (code != 200) throw new Exception("HTTP " + code);
+            try (InputStream in = c.getInputStream()) {
+                ByteArrayOutputStream buf = new ByteArrayOutputStream();
+                byte[] b = new byte[32 * 1024];
+                int n;
+                while ((n = in.read(b)) > 0) {
+                    buf.write(b, 0, n);
+                    if (buf.size() > 8 * 1024 * 1024) throw new Exception("Bestand te groot");
+                }
+                return new String(buf.toByteArray(), StandardCharsets.UTF_8);
+            }
+        } finally {
+            c.disconnect();
+        }
+    }
+
     private void hideSystemBars() {
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
@@ -181,6 +215,39 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String lastCrash() {
             return CrashLog.takeLast(MainActivity.this);
+        }
+
+        /** Instellingen (bv. agenda-links) veilig in de app bewaren, niet op internet. */
+        @JavascriptInterface
+        public String getConfig(String key) {
+            return getSharedPreferences("config", MODE_PRIVATE).getString(key, "");
+        }
+
+        @JavascriptInterface
+        public void setConfig(String key, String value) {
+            getSharedPreferences("config", MODE_PRIVATE).edit().putString(key, value).apply();
+        }
+
+        /**
+         * Haalt een tekstbestand op (bv. een agenda in iCal-formaat) buiten de browser om, zodat
+         * Google het niet blokkeert. Het resultaat gaat naar window.__hubFetchDone(id, ok, tekst).
+         */
+        @JavascriptInterface
+        public void fetchText(String id, String url) {
+            net.execute(() -> {
+                boolean ok;
+                String body;
+                try {
+                    body = httpGet(url);
+                    ok = true;
+                } catch (Throwable e) {
+                    body = String.valueOf(e.getMessage());
+                    ok = false;
+                }
+                String js = "window.__hubFetchDone && window.__hubFetchDone(" + JSONObject.quote(id) + ","
+                        + ok + "," + JSONObject.quote(body) + ")";
+                main.post(() -> web.evaluateJavascript(js, null));
+            });
         }
 
         @JavascriptInterface
