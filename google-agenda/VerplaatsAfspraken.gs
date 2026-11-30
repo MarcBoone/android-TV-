@@ -20,6 +20,9 @@
  *  1. Ga naar https://script.google.com en kies "Nieuw project".
  *  2. Haal de voorbeeldcode weg en plak dit hele bestand erin. Sla op (Ctrl+S).
  *  3. Klik links bij "Services" op het plusje, kies "Google Calendar API" en klik "Toevoegen".
+ *     Gebeurt er niets bij het plusje? Klik links op het tandwiel (Projectinstellingen), vink
+ *     "appsscript.json-manifestbestand weergeven in editor" aan, ga terug naar de editor (<>),
+ *     open appsscript.json en vervang alles door de inhoud van google-agenda/appsscript.json.
  *  4. Kies bovenaan de functie "controleer" en klik "Uitvoeren". Geef toestemming
  *     (bij "Google heeft deze app niet geverifieerd": Geavanceerd -> Ga naar ... -> Toestaan).
  *     Onderaan zie je welke agenda's gevonden zijn en wat er verplaatst zou worden.
