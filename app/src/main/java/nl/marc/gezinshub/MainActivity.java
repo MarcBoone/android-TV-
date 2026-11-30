@@ -2,7 +2,6 @@ package nl.marc.gezinshub;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
@@ -52,6 +51,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        CrashLog.install(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         updater = new Updater(this);
@@ -158,7 +158,7 @@ public class MainActivity extends Activity {
     void openExternal(Uri url) {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (ActivityNotFoundException e) {
+        } catch (Exception e) {
             Toast.makeText(this, "Geen app gevonden om dit te openen", Toast.LENGTH_LONG).show();
         }
     }
@@ -177,6 +177,12 @@ public class MainActivity extends Activity {
             return BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")";
         }
 
+        /** Foutmelding van de vorige keer dat de app vastliep (eenmalig), of "" als er niets was. */
+        @JavascriptInterface
+        public String lastCrash() {
+            return CrashLog.takeLast(MainActivity.this);
+        }
+
         @JavascriptInterface
         public void checkForUpdate() {
             main.post(() -> updater.check(true));
@@ -193,7 +199,9 @@ public class MainActivity extends Activity {
             if (i == null) i = getPackageManager().getLaunchIntentForPackage(packageName);
             if (i == null) return false;
             Intent launch = i;
-            main.post(() -> startActivity(launch));
+            main.post(() -> {
+                try { startActivity(launch); } catch (Exception ignored) { }
+            });
             return true;
         }
     }

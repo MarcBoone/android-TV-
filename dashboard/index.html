@@ -11,6 +11,8 @@
     font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif; overflow:hidden; }
   /* Ontworpen op 1920x1080 en daarna passend geschaald op elk scherm.
      Ruime marges (5%) zodat niets buiten beeld valt bij TV's met overscan. */
+  /* Vast kader ter grootte van het scherm: wat erbuiten valt maakt de pagina niet breder. */
+  #frame { position:fixed; left:0; top:0; right:0; bottom:0; overflow:hidden; }
   #stage { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0;
     padding:64px 104px; display:flex; flex-direction:column; gap:40px; font-size:28px; }
   header { display:flex; justify-content:space-between; align-items:flex-end; }
@@ -28,11 +30,14 @@
   button { font:inherit; font-size:28px; color:var(--text); background:var(--card); border:4px solid transparent;
     border-radius:16px; padding:16px 32px; outline:none; }
   button:focus { border-color:var(--accent); background:#1f4a70; }
+  #crash { display:none; position:absolute; left:104px; right:104px; top:64px; bottom:64px; background:#3a0d12;
+    color:#fff; font:20px/1.35 monospace; white-space:pre-wrap; padding:32px; border-radius:16px; overflow:hidden; }
   #debug { margin-left:auto; color:var(--muted); font-size:18px; opacity:.7; }
   #version { color:var(--muted); font-size:22px; }
 </style>
 </head>
 <body>
+<div id="frame">
 <div id="stage">
   <header>
     <div>
@@ -67,6 +72,8 @@
     <span id="version"></span>
   </footer>
 
+  <pre id="crash"></pre>
+</div>
 </div>
 
 <script>
@@ -74,8 +81,9 @@
 
   // --- Schalen naar het echte schermformaat (ontwerp is 1920x1080) ---
   function fit() {
-    var w = window.innerWidth || document.documentElement.clientWidth;
-    var h = window.innerHeight || document.documentElement.clientHeight;
+    var frame = document.getElementById("frame");
+    frame.scrollLeft = 0; frame.scrollTop = 0;
+    var w = frame.clientWidth, h = frame.clientHeight;
     if (!w || !h) return;
     var k = Math.min(w / 1920, h / 1080);
     var t = "translate(" + (w - 1920 * k) / 2 + "px," + (h - 1080 * k) / 2 + "px) scale(" + k + ")";
@@ -110,6 +118,14 @@
   // --- Koppeling met de TV-app (window.Hub bestaat alleen in de app) ---
   var hub = window.Hub;
   document.getElementById("version").textContent = hub ? "App " + hub.appVersion() : "Browser-voorbeeld";
+  if (hub && hub.lastCrash) {
+    var crash = hub.lastCrash();
+    if (crash) {
+      var box = document.getElementById("crash");
+      box.textContent = "De app is eerder vastgelopen. Maak een foto hiervan voor Claude:\n\n" + crash;
+      box.style.display = "block";
+    }
+  }
   document.getElementById("youtube").onclick = function () {
     if (hub && hub.openApp("com.google.android.youtube.tv")) return;
     if (hub) hub.openUrl("https://www.youtube.com"); else location.href = "https://www.youtube.com";
@@ -122,7 +138,11 @@
   function focusables() {
     return Array.prototype.slice.call(document.querySelectorAll("[tabindex='0'], button"));
   }
-  function focusFirst() { var f = focusables(); if (f.length) f[0].focus(); }
+  function focusEl(el) {
+    try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+    var fr = document.getElementById("frame"); fr.scrollLeft = 0; fr.scrollTop = 0;
+  }
+  function focusFirst() { var f = focusables(); if (f.length) focusEl(f[0]); }
   var DIRS = { 37: [-1, 0], 38: [0, -1], 39: [1, 0], 40: [0, 1] };
   document.addEventListener("keydown", function (e) {
     var code = e.keyCode || { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 }[e.key];
@@ -145,7 +165,7 @@
       var score = along + 2 * (Math.abs(dx * d[1]) + Math.abs(dy * d[0])); // afwijking opzij telt dubbel
       if (score < bestScore) { bestScore = score; best = el; }
     }
-    if (best) best.focus();
+    if (best) focusEl(best);
   });
   window.addEventListener("load", focusFirst);
 </script>

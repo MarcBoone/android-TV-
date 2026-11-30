@@ -6,11 +6,9 @@ import android.app.PendingIntent;
 import android.app.ProgressDialog;
 import android.content.Intent;
 import android.content.pm.PackageInstaller;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.Settings;
 import android.widget.Toast;
 
 import org.json.JSONObject;
@@ -36,8 +34,6 @@ class Updater {
 
     private boolean busy = false;
     private boolean dialogOpen = false;
-    /** Gezet als we de gebruiker naar de instelling "onbekende apps" hebben gestuurd. */
-    private String pendingApkUrl = null;
 
     Updater(Activity activity) {
         this.activity = activity;
@@ -69,13 +65,8 @@ class Updater {
         });
     }
 
-    /** Terug uit de instellingen: als toestemming nu gegeven is, meteen verder met installeren. */
     void onResume() {
-        if (pendingApkUrl != null && canInstall()) {
-            String url = pendingApkUrl;
-            pendingApkUrl = null;
-            install(url);
-        }
+        // Niets te doen: Android regelt de toestemming voor installeren zelf.
     }
 
     private void offer(String versionName, String apkUrl) {
@@ -90,25 +81,9 @@ class Updater {
                 .show();
     }
 
-    private boolean canInstall() {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.O
-                || activity.getPackageManager().canRequestPackageInstalls();
-    }
-
     private void install(String apkUrl) {
-        if (!canInstall()) {
-            // Eenmalig: Android vraagt of deze app andere apps (zijn eigen updates) mag installeren.
-            pendingApkUrl = apkUrl;
-            toast("Zet 'Toestaan' aan en druk daarna op Terug");
-            try {
-                activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:" + activity.getPackageName())));
-            } catch (Exception e) {
-                activity.startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
-            }
-            return;
-        }
-
+        // Geen eigen controle op "onbekende apps": als die toestemming nog ontbreekt, vraagt Android er
+        // zelf om tijdens de installatie. (Het instellingenscherm openen bestaat niet op elke TV.)
         @SuppressWarnings("deprecation")
         ProgressDialog progress = new ProgressDialog(activity);
         progress.setMessage("Nieuwe versie downloaden…");
@@ -135,7 +110,7 @@ class Updater {
                     session.commit(pending.getIntentSender());
                 }
                 main.post(progress::dismiss);
-            } catch (Exception e) {
+            } catch (Throwable e) {
                 main.post(() -> {
                     progress.dismiss();
                     toast("Bijwerken mislukt: " + e.getMessage());

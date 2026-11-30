@@ -15,8 +15,8 @@ android {
         targetSdk 34
         // Alleen ophogen als de app zelf verandert. Dashboard-wijzigingen hebben dit niet nodig.
         // Elke ophoging laat de TV "Bijwerken?" vragen.
-        versionCode 2
-        versionName '1.1'
+        versionCode 3
+        versionName '1.2'
         buildConfigField 'String', 'DASHBOARD_URL', "\"${siteUrl}\""
         buildConfigField 'String', 'UPDATE_URL', "\"${siteUrl}version.json\""
     }

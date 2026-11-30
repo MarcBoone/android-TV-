@@ -15,7 +15,11 @@ public class InstallResultReceiver extends BroadcastReceiver {
             Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
             if (confirm != null) {
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                context.startActivity(confirm);
+                try {
+                    context.startActivity(confirm);
+                } catch (Exception e) {
+                    Toast.makeText(context, "Bijwerken kon niet starten: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
             }
         } else if (status != PackageInstaller.STATUS_SUCCESS) {
             String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
